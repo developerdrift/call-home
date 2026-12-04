@@ -256,6 +256,14 @@ const Sound = (() => {
     });
   }
 
+  // a sibling, somewhere out in the open, answering
+  function kid(vol, pan) {
+    if (!ready() || vol < 0.01) return;
+    const t = now(), v = 0.05 + 0.12 * Math.min(1, vol);
+    chirp(t, 3000, 3700, 0.07, v, pan, 8000, 0.6);
+    chirp(t + 0.12, 3500, 2900, 0.08, v * 0.8, pan, 8000, 0.6);
+  }
+
   function chime() {
     if (!ready()) return;
     const t = now();
@@ -354,7 +362,7 @@ const Sound = (() => {
   function setSfx(v) { sfxVol = v; if (sfxBus) sfxBus.gain.value = v; }
 
   return {
-    init, call, mother, bump, wing, growl, click, breath, heart, hum, lullaby, chime, caught, arrive, drip,
+    init, call, mother, bump, wing, growl, click, breath, heart, hum, lullaby, kid, chime, caught, arrive, drip,
     tick, setMood, setTension, setMusic, setSfx,
     get music() { return musicVol; }, get sfx() { return sfxVol; }, get running() { return ready(); }
   };

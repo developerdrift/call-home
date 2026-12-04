@@ -576,6 +576,176 @@
     setState("ending");
   }
 
+  // ---------- outside ----------
+  // After the reunion: open sky, nothing to hit, and the stars answer your call instead of rock.
+  let sky = null;
+  const skyBg = document.createElement("canvas"); skyBg.width = VW; skyBg.height = VH;
+  (() => {
+    const g = skyBg.getContext("2d");
+    const gr = g.createLinearGradient(0, 0, 0, VH);
+    gr.addColorStop(0, "#03050c"); gr.addColorStop(0.7, "#080c18"); gr.addColorStop(1, "#0f1424");
+    g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
+  })();
+  const KID_SLOTS = [[-38, 16], [-64, -6], [-30, -34]];
+  const COUNT = ["One.", "Two.", "Three."];
+
+  function beginSky() {
+    const full = memFound.every(Boolean);
+    const W = 2600, H = 1500;
+    const gy = x => H - 150 - Math.sin(x / 260) * 38 - Math.sin(x / 97 + 1) * 12 + (Math.abs(x - 420) < 70 ? Math.cos((x - 420) / 70 * Math.PI / 2) * 46 : 0);
+    sky = { t: 0, W, H, gy, full, stars: [], ground: [], calls: [], kids: [], joined: 0, n: 0, lastCall: 0,
+      text: null, said: {}, end: 0, final: 0, sang: false, mom: { x: 470, y: gy(420) - 70, flap: 1 } };
+    for (let i = 0; i < 560; i++) sky.stars.push({ x: rnd() * W, y: rnd() * (H - 300), w: 0.4 + rnd() * 1.3, ph: rnd() * 6.28, lit: -10, k: 0 });
+    for (let x = 0; x <= W; x += 10) sky.ground.push({ x, y: gy(x) + (rnd() - 0.5) * 3, lit: -10, k: 0 });
+    if (full) [[1150, 560], [1760, 930], [2240, 420]].forEach(([x, y], n) =>
+      sky.kids.push({ x, y, hx: x, hy: y, n, state: "wait", at: 0, flap: rnd() * 6, chirpT: 1.5 + n * 1.3, chirpAt: -10 }));
+    player.x = 420; player.y = gy(420) - 50; player.vx = 30; player.vy = -70; player.face = 1;
+    player.charge = 0; player.charging = false; player.want = false; player.cool = 0.5;
+    cam.x = clamp(player.x - VW / 2, 0, W - VW); cam.y = clamp(player.y - VH / 2 - 40, 0, H - VH);
+    Sound.setMood("home");
+    setState("sky");
+  }
+  function say(str) { sky.text = { str, t: sky.t }; }
+
+  function skyCall(str) {
+    const s = sky, P = player, range = 640 * str;
+    s.calls.push({ t: time, x: P.x, y: P.y, range });
+    s.n++; s.lastCall = s.t; stats.calls++;
+    const down = s.gy(P.x) - P.y;
+    Sound.call(str, range, down < range ? [{ angle: Math.PI / 2, dist: down }] : []);
+    const light = p => { const d = Math.hypot(p.x - P.x, p.y - P.y); if (d < range) { p.lit = time + d / WAVE; p.k = str * (1 - 0.5 * d / range); } };
+    s.stars.forEach(light); s.ground.forEach(light);
+    for (const k of s.kids) {
+      const d = Math.hypot(k.x - P.x, k.y - P.y);
+      if (k.state === "wait" && d < range) { k.state = "heard"; k.at = time + d / WAVE + 0.35; }
+    }
+  }
+
+  function updateSky(dt) {
+    const s = sky, P = player;
+    s.t += dt;
+    let ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    let ay = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    if (ax && ay) { ax *= 0.7071; ay *= 0.7071; }
+    P.vx += ax * 760 * dt; P.vy += ay * 760 * dt;
+    const drag = Math.pow(0.04, dt);
+    if (!ax) P.vx *= drag; if (!ay) P.vy *= drag;
+    const sp = Math.hypot(P.vx, P.vy);
+    if (sp > 175) { P.vx *= 175 / sp; P.vy *= 175 / sp; }
+    if (ax) P.face = ax > 0 ? 1 : -1;
+    const before = Math.sin(P.flap);
+    P.flap += dt * (6 + sp / 14);
+    if (before < 0 && Math.sin(P.flap) >= 0 && sp > 40) Sound.wing(sp / 175);
+    P.x = clamp(P.x + P.vx * dt, 30, s.W - 30);
+    P.y = clamp(P.y + P.vy * dt, 30, s.gy(P.x) - 26);
+
+    P.cool -= dt;
+    if (pressed.call) P.want = true;
+    if (P.want && keys.call && P.cool <= 0 && !P.charging) { P.charging = true; P.want = false; }
+    if (!keys.call) P.want = false;
+    if (P.charging && keys.call) P.charge = Math.min(1, P.charge + dt / 0.85);
+    if (P.charging && !keys.call) { skyCall(0.3 + 0.7 * P.charge); P.charging = false; P.charge = 0; P.cool = 0.32; }
+
+    // she stays right beside you now
+    const m = s.mom;
+    m.x = lerp(m.x, P.x + 30 * P.face, clamp(dt * 2.5, 0, 1));
+    m.y = lerp(m.y, P.y - 18 + Math.sin(s.t * 2) * 4, clamp(dt * 2.5, 0, 1));
+    m.flap += dt * 8;
+
+    for (const k of s.kids) {
+      if (k.state === "wait") {
+        k.flap += dt * 4;
+        k.y = k.hy + Math.sin(time * 1.3 + k.hx) * 6;
+        k.chirpT -= dt;
+        if (k.chirpT <= 0) { const a = spatial(k.x, k.y, 1100); Sound.kid(a.vol * 0.7, a.pan); k.chirpAt = time; k.chirpT = 3.6 + rnd() * 2; }
+      } else if (k.state === "heard") {
+        k.flap += dt * 6;
+        if (time >= k.at) { const a = spatial(k.x, k.y, 1100); Sound.kid(0.5 + a.vol, a.pan); k.chirpAt = time; k.state = "join"; }
+      } else {
+        k.flap += dt * 11;
+        const [ox, oy] = KID_SLOTS[k.n];
+        const tx = P.x + ox * P.face, ty = P.y + oy;
+        if (k.state === "join") {
+          const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), mv = 190 * dt;
+          if (d > mv) { k.x += dx / d * mv; k.y += dy / d * mv; } else { k.x = tx; k.y = ty; }
+          if (d < 40) {
+            k.state = "home"; s.joined++;
+            say(COUNT[s.joined - 1]);
+            Sound.chime();
+            if (s.joined === s.kids.length) s.final = s.t + 2;
+          }
+        } else {
+          k.x = lerp(k.x, tx, clamp(dt * 3, 0, 1));
+          k.y = lerp(k.y, ty + Math.sin(s.t * 3 + k.n) * 3, clamp(dt * 3, 0, 1));
+        }
+      }
+    }
+
+    if (!s.said.out && s.t > 2.2) { s.said.out = true; say("Outside."); }
+    if (!s.said.hint && s.t > 8 && !s.lastCall) { s.said.hint = true; say(s.full ? "Somebody else is out here. Listen." : "Call out. There's nothing to be afraid of up here."); }
+    if (s.full && s.final && s.t >= s.final && !s.sang) {
+      s.sang = true; say("Four."); Sound.lullaby(0); s.end = s.t + 8;
+      // and the whole sky answers at once
+      s.calls.push({ t: time, x: P.x, y: P.y, range: 2400 });
+      for (const st of s.stars) { const d = Math.hypot(st.x - P.x, st.y - P.y); st.lit = time + d / WAVE * 0.7; st.k = 0.9; }
+      for (const gp of s.ground) { const d = Math.hypot(gp.x - P.x, gp.y - P.y); gp.lit = time + d / WAVE * 0.7; gp.k = 0.7; }
+    }
+    if (!s.full && !s.end && (s.n >= 4 || s.t > 26)) { say("You stay close to her the whole way home."); s.end = s.t + 7; }
+    if ((s.end && s.t > s.end) || s.t > 110 || hit("ok")) setState("credits");
+  }
+
+  function drawSky() {
+    const s = sky, P = player, g = ctx;
+    const tx = clamp(P.x - VW / 2 + P.vx * 0.3, 0, s.W - VW), ty = clamp(P.y - VH / 2 - 40 + P.vy * 0.3, 0, s.H - VH);
+    const k = 1 - Math.pow(0.006, lastDt);
+    cam.x = lerp(cam.x, tx, k); cam.y = lerp(cam.y, ty, k);
+    g.drawImage(skyBg, 0, 0);
+    g.save(); g.translate(-Math.round(cam.x), -Math.round(cam.y));
+    g.globalCompositeOperation = "lighter";
+    glow(GLOW.warm, s.W - 420, 300, 300, 0.09);
+    const x0 = cam.x - 20, x1 = cam.x + VW + 20, y0 = cam.y - 20, y1 = cam.y + VH + 20;
+    const lit = p => { const a = time - p.lit; return a >= 0 && a < 2.8 ? (1 - a / 2.8) * p.k : 0; };
+    for (const st of s.stars) {
+      if (st.x < x0 || st.x > x1 || st.y < y0 || st.y > y1) continue;
+      const l = lit(st), tw = 0.07 + 0.05 * Math.sin(time * 1.7 + st.ph);
+      glow(l > 0.03 ? GLOW.warm : GLOW.cold, st.x, st.y, 5 + st.w * 5 + l * 10, tw + l * 0.9);
+    }
+    for (let i = s.calls.length - 1; i >= 0; i--) {
+      const c = s.calls[i], r = (time - c.t) * WAVE;
+      if (r > c.range) { s.calls.splice(i, 1); continue; }
+      g.strokeStyle = `rgba(255,214,160,${0.1 * (1 - r / c.range)})`; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI * 2); g.stroke();
+    }
+    // the hills you came out of
+    for (let i = 0; i < s.ground.length - 1; i++) {
+      const p = s.ground[i], q = s.ground[i + 1];
+      if (q.x < x0 || p.x > x1) continue;
+      g.strokeStyle = `rgba(196,214,240,${0.06 + Math.min(lit(p), lit(q)) * 0.7})`; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+    }
+    const seen = kd => kd.state === "wait" ? Math.max(0, 1 - (time - kd.chirpAt) / 1.4) * 0.6 : 1;
+    for (const kd of s.kids) glow(GLOW.bat, kd.x, kd.y, 50, seen(kd) * 0.3);
+    glow(GLOW.bat, s.mom.x, s.mom.y, 90, 0.3);
+    glow(GLOW.bat, P.x, P.y, 70, 0.22 + P.charge * 0.25);
+    g.globalCompositeOperation = "source-over";
+    for (const kd of s.kids) { const a = seen(kd); if (a > 0.02) drawBat(kd.x, kd.y, 0.8, kd.flap, kd.state === "wait" ? 1 : P.face, a); }
+    drawBat(s.mom.x, s.mom.y, 1.6, s.mom.flap, P.face, 1);
+    if (P.charging) {
+      g.strokeStyle = `rgba(255,230,200,${0.15 + P.charge * 0.35})`; g.lineWidth = 1;
+      g.setLineDash([2, 4]); g.beginPath(); g.arc(P.x, P.y, 12 + P.charge * 16, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    }
+    drawBat(P.x, P.y, 1, P.flap, P.face, 1);
+    g.restore();
+    for (const kd of s.kids) if (kd.state === "wait") edgeCue(kd.x, kd.y, GLOW.warm, "255,220,170", Math.max(0, 1 - (time - kd.chirpAt) / 1.6) * 0.8);
+    if (s.text) {
+      const long = s.text.str === "Four." || s.text.str.startsWith("You stay");
+      const a = clamp((s.t - s.text.t) / 0.9, 0, 1) * clamp((s.text.t + (long ? 8 : 4.2) - s.t) / 1, 0, 1);
+      text(s.text.str, VW / 2, VH - 74, 24, a, { color: "rgb(255,226,190)" });
+    }
+    const f = Math.max(clamp(1 - s.t / 2, 0, 1), s.end ? clamp((s.t - (s.end - 1.8)) / 1.6, 0, 1) : 0);
+    if (f > 0) { g.fillStyle = `rgba(0,0,0,${f})`; g.fillRect(0, 0, VW, VH); }
+  }
+
   // ---------- title ----------
   let titleDots = null, titlePing = -10, titleBat = { x: VW / 2, y: 360 };
   function buildTitle() {
@@ -673,8 +843,12 @@
           e.mom.x = lerp(e.mom.x, player.x + 30 + Math.sin(k * 3.1) * 4, clamp(dt * 3, 0, 1));
           e.mom.y = lerp(e.mom.y, player.y - 8 + Math.sin(k * 2.6) * 3, clamp(dt * 3, 0, 1));
         }
-        if (e.t > (e.full ? 12 : 9.5) && (hit("call") || hit("ok"))) setState("credits");
-        if (e.t > e.lift + 4.6) setState("credits");
+        if (e.t > (e.full ? 12 : 9.5) && (hit("call") || hit("ok"))) beginSky();
+        else if (e.t > e.lift + 4.6) beginSky();
+        break;
+      }
+      case "sky": {
+        updateSky(dt);
         break;
       }
       case "credits": {
@@ -1083,6 +1257,7 @@
     if (state === "title") drawTitle();
     else if (state === "story") drawStory();
     else if (state === "credits") drawCredits();
+    else if (state === "sky") drawSky();
     else {
       // camera
       const tx = clamp(player.x - VW / 2 + player.vx * 0.35, 0, Math.max(0, WW - VW)) - (WW < VW ? (VW - WW) / 2 : 0);
@@ -1140,6 +1315,8 @@
     setFound(a) { memFound = a; },
     advance(sec, draw = true) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); if (draw) render(); } if (!draw) render(); },
     ending() { loadLevel(LEVELS.length - 1); player.x = exit.x; player.y = exit.y + 30; beginEnding(); },
+    goSky() { beginSky(); },
+    get skyState() { return sky; },
     story(i) { chapter = i; showStory(LEVELS[i].intro, () => {}, LEVELS[i].name); }
   };
 })();
