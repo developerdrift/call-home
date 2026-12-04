@@ -4,7 +4,7 @@
 (() => {
   "use strict";
 
-  const CREDIT = "made by Naman, Abhinav and Umair";
+  const CREDIT = "made by Naman and Abhinav";
   const VW = 960, VH = 540, T = 24;
   const WAVE = 520;          // how fast a call travels, px/s
   const R = 7;               // bat radius

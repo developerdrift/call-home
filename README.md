@@ -3,7 +3,7 @@
 A small bat falls out of its nest into a cave so dark it can't see anything.
 The only way to see is to call out and watch the echo come back.
 
-Made by Naman, Abhinav and Umair for **Hack Club Harvest 2026**. Theme: *Bounce Back*.
+Made by Naman and Abhinav for **Hack Club Harvest 2026**. Theme: *Bounce Back*.
 
 ## Play
 
