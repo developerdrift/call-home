@@ -87,7 +87,11 @@
     if (k) { if (!keys[k]) pressed[k] = true; keys[k] = true; e.preventDefault(); }
   });
   window.addEventListener("keyup", e => { const k = KEYMAP[e.code]; if (k) { keys[k] = false; e.preventDefault(); } });
-  cv.addEventListener("mousedown", e => { Sound.init(); keys.call = true; pressed.call = true; e.preventDefault(); });
+  // inside an iframe (itch), keys only arrive once the game window has focus
+  const grabFocus = () => { try { window.focus(); cv.focus({ preventScroll: true }); } catch (e) {} };
+  cv.addEventListener("mousedown", e => { grabFocus(); Sound.init(); keys.call = true; pressed.call = true; e.preventDefault(); });
+  document.addEventListener("pointerdown", grabFocus);
+  window.addEventListener("focus", () => cv.focus({ preventScroll: true }));
   window.addEventListener("mouseup", () => { keys.call = false; });
   window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; if (state === "play") setState("pause"); });
   const hit = k => { const v = pressed[k]; pressed[k] = false; return v; };
@@ -1281,6 +1285,11 @@
       }
       if (state === "ending") drawEnding();
       if (state === "pause") drawPause();
+    }
+
+    if (!document.hasFocus() && state !== "pause") {
+      ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, VH - 92, VW, 60);
+      text("Click the game to use your keyboard.", VW / 2, VH - 62, 20, 0.75 + Math.sin(time * 2.4) * 0.15);
     }
 
     // grain + vignette: the part that makes it feel like film instead of a screen
